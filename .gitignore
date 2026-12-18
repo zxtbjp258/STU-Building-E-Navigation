@@ -1,0 +1,47 @@
+Library/
+Temp/
+Logs/
+Build/
+Builds/
+obj/
+UserSettings/
+
+# Unity 构建中间数据（Bee/tundra 的产物）
+.utmp/
+
+# Python 缓存
+__pycache__/
+
+# 本地临时目录与草稿
+_tmp/
+scratch/
+
+# 签名密钥与打包产物（严禁入库）
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# 本地 AI 配置、交接文档与过程资料（不上传远端仓库）
+AGENTS.md
+.agents/
+HANDOFF.md
+Archive/
+Tools/
+Docs/
+
+# 已弃用的旧版视觉脚本与测试场景
+Assets/Resources/Shaders/NavLiquidGlass.shader
+Assets/Resources/Shaders/NavLiquidGlass.shader.meta
+Assets/Scripts/Nav/NavLiquidGlassEffect.cs
+Assets/Scripts/Nav/NavLiquidGlassEffect.cs.meta
+Assets/Scenes/NavDemo.*
+Assets/Scenes/NavDemo/
+
+# 中间单层/分层场景（远端仅保留主场景 Floor12345678）
+Assets/Scenes/Floor[1-8].*
+Assets/Scenes/Floor[1-8]/
+Assets/Scenes/Floor123.*
+Assets/Scenes/Floor123/
+Assets/Scenes/Floor45678.*
+Assets/Scenes/Floor45678/
