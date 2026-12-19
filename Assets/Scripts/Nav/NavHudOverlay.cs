@@ -152,6 +152,7 @@ public sealed class NavHudOverlay
     Label btnToggleLangLabel;
     Button btnToggle25D;
     Label btnToggle25DLabel;
+    Button helpBtn;
     VisualElement floorRailWrap;
     VisualElement floorRail;
 
@@ -1113,7 +1114,7 @@ public sealed class NavHudOverlay
             if (floorRailWrap != null)
             {
                 floorRailWrap.style.display = DisplayStyle.Flex;
-                floorRailWrap.style.top = 200.0f + padTop;
+                floorRailWrap.style.top = 246.0f + padTop;
                 floorRailWrap.style.right = baseMargin + padRight;
                 floorRailWrap.style.left = StyleKeyword.Auto;
                 floorRailWrap.style.bottom = StyleKeyword.Auto;
@@ -1617,9 +1618,33 @@ public sealed class NavHudOverlay
         centerWrap.Add(centerBtn);
         topRightTools.Add(centerWrap);
 
+        // 操作指南
+        VisualElement helpWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
+        helpBtn = new Button(() =>
+        {
+            bool mobileHint = isPortraitLayout || Application.isMobilePlatform;
+            string msg = lastState.IsEnglish
+                ? (mobileHint
+                    ? "Drag: Pan · Tap: Destination · Long-press: Start · Pinch: Zoom"
+                    : "L-Click: Destination · L-Drag: Rotate · M-Drag: Pan · R-Click: Start")
+                : (mobileHint
+                    ? "单指拖动平移 · 轻点选目的地 · 长按设出发地 · 双指缩放"
+                    : "左键选目的地 · 左键拖动旋转 · 中键拖动平移 · 右键选出发地");
+            ShowToast(msg, 3.8f);
+        });
+        helpBtn.focusable = false;
+        helpBtn.AddToClassList("circle-tool-btn");
+        helpBtn.tooltip = "操作指南 / Controls";
+        Label helpLabel = new Label("?");
+        helpLabel.AddToClassList("circle-tool-label");
+        helpLabel.pickingMode = PickingMode.Ignore;
+        helpBtn.Add(helpLabel);
+        helpWrap.Add(helpBtn);
+        topRightTools.Add(helpWrap);
+
         // 5. 右侧竖排楼层切换条（适配无阴影边距的工具钮顶部间距）
         floorRailWrap = CreateShadowWrap("shadow-rail-wrap", texCardShadow);
-        floorRailWrap.style.top = 200.0f;
+        floorRailWrap.style.top = 246.0f;
         floorRail = new VisualElement();
         floorRail.name = "floor-rail";
         floorRail.AddToClassList("floating-card");
@@ -1833,25 +1858,7 @@ public sealed class NavHudOverlay
         string qLower = query.ToLowerInvariant();
         bool globalSearch = !string.IsNullOrEmpty(qLower);
 
-        bool mobileCopy = isPortraitLayout || Application.isMobilePlatform;
-        if (state.IsEnglish)
-        {
-            listSectionLabel.text = globalSearch
-                ? ("Matches across building: \"" + query + "\"")
-                : (mobileCopy
-                    ? (state.ViewedFloor + "F · Tap: Dest · Long-press: Start")
-                    : (state.ViewedFloor + "F · L-Click: Dest · M-Drag: Pan · R-Click: Start"));
-        }
-        else
-        {
-            listSectionLabel.text = globalSearch
-                ? ("全楼匹配结果：\"" + query + "\"")
-                : (mobileCopy
-                    ? (state.ViewedFloor + "F · 轻点选目的地 · 长按设出发地")
-                    : (state.ViewedFloor + "F · 左键选目的地 · 中键拖地图 · 右键选出发地"));
-        }
-
-        int shown = 0;
+        List<DestinationItem> filtered = new List<DestinationItem>();
         for (int i = 0; i < cachedItems.Count; ++i)
         {
             DestinationItem item = cachedItems[i];
@@ -1860,8 +1867,31 @@ public sealed class NavHudOverlay
             if (TowerFilterIndex == 2 && !item.IsNorth) continue;
             if (CategoryFilterIndex != 0 && item.Category != CategoryFilterIndex) continue;
             if (globalSearch && item.SearchBlob.IndexOf(qLower, StringComparison.Ordinal) < 0) continue;
+            filtered.Add(item);
+        }
 
-            ++shown;
+        // “全部”标签下按空间位置（楼层 → 南→北 6m 分排 → 西→东）排列，相邻房间与设施保持聚合
+        if (CategoryFilterIndex == 0)
+        {
+            filtered.Sort((a, b) =>
+            {
+                int c = a.Floor.CompareTo(b.Floor);
+                if (c != 0) return c;
+                int rowA = Mathf.RoundToInt(a.WorldPos.z / 6.0f);
+                int rowB = Mathf.RoundToInt(b.WorldPos.z / 6.0f);
+                c = rowA.CompareTo(rowB);
+                if (c != 0) return c;
+                c = a.WorldPos.x.CompareTo(b.WorldPos.x);
+                if (c != 0) return c;
+                return a.Index.CompareTo(b.Index);
+            });
+        }
+
+        int shown = filtered.Count;
+        for (int i = 0; i < filtered.Count; ++i)
+        {
+            DestinationItem item = filtered[i];
+
             bool isSelected = state.HasRoute && state.ActiveDestIndex == item.Index;
 
             Button row = new Button(() =>
@@ -1920,6 +1950,19 @@ public sealed class NavHudOverlay
             row.Add(badge);
 
             roomListScroll.Add(row);
+        }
+
+        if (state.IsEnglish)
+        {
+            listSectionLabel.text = globalSearch
+                ? ("Matches · " + shown)
+                : (state.ViewedFloor + "F · " + shown + (shown == 1 ? " place" : " places"));
+        }
+        else
+        {
+            listSectionLabel.text = globalSearch
+                ? ("全楼匹配 · 共 " + shown + " 处")
+                : (state.ViewedFloor + "F · 共 " + shown + " 处");
         }
 
         if (shown == 0)

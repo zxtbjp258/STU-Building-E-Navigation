@@ -1025,6 +1025,7 @@
     position: absolute;
     top: 16px;
     align-self: center;
+    max-width: 560px;
     padding: 7px 15px;
     border-radius: 16px;
     background-color: #FFFFFF;
@@ -1035,6 +1036,8 @@
     color: #1E293B;
     font-size: 12px;
     -unity-font-style: bold;
+    white-space: normal;
+    -unity-text-align: middle-center;
 }
 
 /* Projected Map Annotations */
@@ -1273,6 +1276,14 @@
     width: 38px;
     height: 38px;
     border-radius: 19px;
+}
+
+.hud--portrait #status-toast {
+    max-width: 72%;
+    margin-left: 12px;
+    margin-right: 58px;
+    padding: 7px 12px;
+    border-radius: 14px;
 }
 
 /* Portrait Thumb-Zone Horizontal 1F-8F Floor Dock */
