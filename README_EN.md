@@ -14,7 +14,7 @@
 [![WebGL](https://img.shields.io/badge/web-navi--e.stu--nav.workers.dev-0ea5e9?style=flat)](https://navi-e.stu-nav.workers.dev/)
 [![Unity](https://img.shields.io/badge/Unity-6.3%20LTS-1e293b?style=flat)](https://unity.com/)
 [![Platform](https://img.shields.io/badge/platform-WebGL%20%C2%B7%20Android%20ARM64-16a34a?style=flat)](#quick-start)
-[![License](https://img.shields.io/badge/license-GPL--3.0-f97316?style=flat)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-3b82f6?style=flat)](LICENSE)
 
 </div>
 
@@ -84,5 +84,5 @@
 
 ## License
 
-- Source code is licensed under the [GNU General Public License v3.0](LICENSE).
+- Source code is licensed under the [MIT License](LICENSE).
 - `Assets/Resources/UI/NavWebFont.ttf` is a subset of Google **Noto Sans SC**, licensed under the **SIL Open Font License 1.1**.
