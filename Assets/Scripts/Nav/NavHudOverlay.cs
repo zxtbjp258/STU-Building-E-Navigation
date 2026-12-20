@@ -70,11 +70,11 @@ public sealed class NavHudOverlay
         public Action<int, Vector3> OnFocusRouteStep;
         public Action OnToggle25D;
         public Action OnResetNorth;
-        public Action OnCenterMap;
         public Action OnToggleLanguage;
         public Action OnToggleDemoPlay;
         public Action OnCycleSpeed;
         public Action OnCancelRoute;
+        public Action OnClearEndpoints;
         public Action OnToggleAvoidStairs;
         public Action OnToggleAvoidElevators;
     }
@@ -146,12 +146,17 @@ public sealed class NavHudOverlay
     // 右上工具组 & 右侧楼层条
     VisualElement topRightTools;
     Button compassBtn;
-    Button centerBtn;
     VisualElement compassNeedle;
+    Button toolsMenuBtn;
+    VisualElement toolsMenuIcon;
+    VisualElement topRightToolsDrawer;
+    bool toolsMenuExpanded = false;
     Button btnToggleLang;
     Label btnToggleLangLabel;
     Button btnToggle25D;
     Label btnToggle25DLabel;
+    Button clearBtn;
+    Label clearBtnLabel;
     Button helpBtn;
     VisualElement floorRailWrap;
     VisualElement floorRail;
@@ -176,7 +181,8 @@ public sealed class NavHudOverlay
     Texture2D texCircleShadow;
     Texture2D texSearch;
     Texture2D texCompass;
-    Texture2D texCenter;
+    Texture2D texGear;
+    Texture2D texGearActive;
     Texture2D texRoom;
     Texture2D texRestroom;
     Texture2D texElevator;
@@ -212,6 +218,8 @@ public sealed class NavHudOverlay
     float lastRouteCardH = -1.0f;
 
     public bool IsPortraitLayout => isPortraitLayout;
+    public bool HasSeenTouchInput { get; set; }
+    bool IsTouchDevice => Application.isMobilePlatform || HasSeenTouchInput;
 
     public bool IsSearchFocused
     {
@@ -391,10 +399,14 @@ public sealed class NavHudOverlay
 
         // 工具栏状态
         btnToggle25DLabel.text = state.Is25D ? "2.5D" : "2D";
-        SetClass(btnToggle25D, "circle-tool-btn--active", state.Is25D);
-        SetClass(btnToggle25DLabel, "circle-tool-label--active", state.Is25D);
-
         btnToggleLangLabel.text = state.IsEnglish ? "EN" : "中";
+        if (clearBtn != null)
+        {
+            bool canClear = state.HasRoute || state.StartFloor >= 0;
+            clearBtn.SetEnabled(canClear);
+            SetClass(clearBtn, "circle-tool-btn--disabled", !canClear);
+        }
+        UpdateToolsMenuVisuals();
 
         // 筛选高亮
         for (int i = 0; i < categoryChips.Length; ++i)
@@ -496,7 +508,7 @@ public sealed class NavHudOverlay
         if (brandTitleLabel != null) brandTitleLabel.text = en ? "Building E Nav" : "E栋导航";
         if (pickModeLabel != null)
         {
-            bool mobileUi = isPortraitLayout || Application.isMobilePlatform;
+            bool mobileUi = IsTouchDevice;
             pickModeLabel.text = mobileUi
                 ? (en ? "Tap map or list to pick start" : "点击地图或列表选择出发地")
                 : (en ? "Pick start (or click map)" : "选择出发地（点列表或点地图）");
@@ -523,6 +535,12 @@ public sealed class NavHudOverlay
         }
         if (lblAvoidStairs != null) lblAvoidStairs.text = en ? "Avoid Stairs" : "不走楼梯";
         if (lblAvoidElevators != null) lblAvoidElevators.text = en ? "Avoid Lifts" : "不走电梯";
+        if (compassBtn != null) compassBtn.tooltip = en ? "Compass (North / default tilt)" : "正北方向（点击归北/默认倾角）";
+        if (toolsMenuBtn != null) toolsMenuBtn.tooltip = en ? "More tools" : "展开/收起工具菜单";
+        if (btnToggleLang != null) btnToggleLang.tooltip = en ? "Switch Language" : "切换中英文";
+        if (btnToggle25D != null) btnToggle25D.tooltip = en ? "Toggle 2.5D / 2D view" : "切换 2.5D / 2D 俯视";
+        if (clearBtn != null) clearBtn.tooltip = en ? "Clear start & destination (CE)" : "清除起点和终点 (CE)";
+        if (helpBtn != null) helpBtn.tooltip = en ? "Controls" : "操作指南";
     }
 
     public void UpdateAnnotations(Camera cam, float camYawDeg, float dt, NavGuidanceVisuals visuals)
@@ -1114,7 +1132,7 @@ public sealed class NavHudOverlay
             if (floorRailWrap != null)
             {
                 floorRailWrap.style.display = DisplayStyle.Flex;
-                floorRailWrap.style.top = 246.0f + padTop;
+                floorRailWrap.style.top = (toolsMenuExpanded ? 248.0f : 64.0f) + padTop;
                 floorRailWrap.style.right = baseMargin + padRight;
                 floorRailWrap.style.left = StyleKeyword.Auto;
                 floorRailWrap.style.bottom = StyleKeyword.Auto;
@@ -1139,6 +1157,26 @@ public sealed class NavHudOverlay
                 roomSheetCard.style.maxHeight = maxSheetH;
                 roomSheetCard.style.paddingBottom = StyleKeyword.Null;
             }
+        }
+    }
+
+    void UpdateToolsMenuVisuals()
+    {
+        if (topRightToolsDrawer != null)
+        {
+            topRightToolsDrawer.style.display = toolsMenuExpanded ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+        if (toolsMenuBtn != null)
+        {
+            SetClass(toolsMenuBtn, "circle-tool-btn--active", toolsMenuExpanded);
+        }
+        if (toolsMenuIcon != null)
+        {
+            toolsMenuIcon.style.backgroundImage = new StyleBackground(toolsMenuExpanded ? texGearActive : texGear);
+        }
+        if (!isPortraitLayout && floorRailWrap != null)
+        {
+            floorRailWrap.style.top = (toolsMenuExpanded ? 248.0f : 64.0f) + safeTopPanel;
         }
     }
 
@@ -1564,8 +1602,15 @@ public sealed class NavHudOverlay
         topRightTools.pickingMode = PickingMode.Ignore;
         root.Add(topRightTools);
 
-        // 指北针
+        // 顶部常驻行：指北针在齿轮左侧
+        VisualElement topRightBar = new VisualElement();
+        topRightBar.name = "top-right-bar";
+        topRightBar.pickingMode = PickingMode.Ignore;
+        topRightTools.Add(topRightBar);
+
+        // 指北针（常驻，位于齿轮左侧）
         VisualElement compassWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
+        compassWrap.AddToClassList("top-bar-item-left");
         compassBtn = new Button(() => cachedActions.OnResetNorth?.Invoke());
         compassBtn.focusable = false;
         compassBtn.AddToClassList("circle-tool-btn");
@@ -1576,7 +1621,32 @@ public sealed class NavHudOverlay
         compassNeedle.style.backgroundImage = new StyleBackground(texCompass);
         compassBtn.Add(compassNeedle);
         compassWrap.Add(compassBtn);
-        topRightTools.Add(compassWrap);
+        topRightBar.Add(compassWrap);
+
+        // 齿轮折叠按钮（收纳其他右上角功能键）
+        VisualElement gearWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
+        gearWrap.AddToClassList("top-bar-item");
+        toolsMenuBtn = new Button(() =>
+        {
+            toolsMenuExpanded = !toolsMenuExpanded;
+            UpdateToolsMenuVisuals();
+        });
+        toolsMenuBtn.focusable = false;
+        toolsMenuBtn.AddToClassList("circle-tool-btn");
+        toolsMenuBtn.tooltip = "展开/收起工具菜单";
+        toolsMenuIcon = new VisualElement();
+        toolsMenuIcon.AddToClassList("tool-icon-22");
+        toolsMenuIcon.pickingMode = PickingMode.Ignore;
+        toolsMenuIcon.style.backgroundImage = new StyleBackground(texGear);
+        toolsMenuBtn.Add(toolsMenuIcon);
+        gearWrap.Add(toolsMenuBtn);
+        topRightBar.Add(gearWrap);
+
+        topRightToolsDrawer = new VisualElement();
+        topRightToolsDrawer.name = "top-right-tools-drawer";
+        topRightToolsDrawer.pickingMode = PickingMode.Ignore;
+        topRightToolsDrawer.style.display = DisplayStyle.None;
+        topRightTools.Add(topRightToolsDrawer);
 
         // 中英文切换
         VisualElement langWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
@@ -1589,7 +1659,7 @@ public sealed class NavHudOverlay
         btnToggleLangLabel.pickingMode = PickingMode.Ignore;
         btnToggleLang.Add(btnToggleLangLabel);
         langWrap.Add(btnToggleLang);
-        topRightTools.Add(langWrap);
+        topRightToolsDrawer.Add(langWrap);
 
         // 2.5D / 2D 切换
         VisualElement modeWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
@@ -1602,27 +1672,26 @@ public sealed class NavHudOverlay
         btnToggle25DLabel.pickingMode = PickingMode.Ignore;
         btnToggle25D.Add(btnToggle25DLabel);
         modeWrap.Add(btnToggle25D);
-        topRightTools.Add(modeWrap);
+        topRightToolsDrawer.Add(modeWrap);
 
-        // 居中定位
-        VisualElement centerWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
-        centerBtn = new Button(() => cachedActions.OnCenterMap?.Invoke());
-        centerBtn.focusable = false;
-        centerBtn.AddToClassList("circle-tool-btn");
-        centerBtn.tooltip = "居中当前楼层 (Space)";
-        VisualElement centerIcon = new VisualElement();
-        centerIcon.AddToClassList("tool-icon-22");
-        centerIcon.pickingMode = PickingMode.Ignore;
-        centerIcon.style.backgroundImage = new StyleBackground(texCenter);
-        centerBtn.Add(centerIcon);
-        centerWrap.Add(centerBtn);
-        topRightTools.Add(centerWrap);
+        // 清除起点和终点 (CE)
+        VisualElement clearWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
+        clearBtn = new Button(() => cachedActions.OnClearEndpoints?.Invoke());
+        clearBtn.focusable = false;
+        clearBtn.AddToClassList("circle-tool-btn");
+        clearBtn.tooltip = "清除起点和终点 (CE)";
+        clearBtnLabel = new Label("CE");
+        clearBtnLabel.AddToClassList("circle-tool-label");
+        clearBtnLabel.pickingMode = PickingMode.Ignore;
+        clearBtn.Add(clearBtnLabel);
+        clearWrap.Add(clearBtn);
+        topRightToolsDrawer.Add(clearWrap);
 
         // 操作指南
         VisualElement helpWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
         helpBtn = new Button(() =>
         {
-            bool mobileHint = isPortraitLayout || Application.isMobilePlatform;
+            bool mobileHint = IsTouchDevice;
             string msg = lastState.IsEnglish
                 ? (mobileHint
                     ? "Drag: Pan · Tap: Destination · Long-press: Start · Pinch: Zoom"
@@ -1640,11 +1709,11 @@ public sealed class NavHudOverlay
         helpLabel.pickingMode = PickingMode.Ignore;
         helpBtn.Add(helpLabel);
         helpWrap.Add(helpBtn);
-        topRightTools.Add(helpWrap);
+        topRightToolsDrawer.Add(helpWrap);
 
         // 5. 右侧竖排楼层切换条（适配无阴影边距的工具钮顶部间距）
         floorRailWrap = CreateShadowWrap("shadow-rail-wrap", texCardShadow);
-        floorRailWrap.style.top = 246.0f;
+        floorRailWrap.style.top = 64.0f;
         floorRail = new VisualElement();
         floorRail.name = "floor-rail";
         floorRail.AddToClassList("floating-card");
@@ -2193,7 +2262,8 @@ public sealed class NavHudOverlay
         texCircleShadow = CreateCircleShadowTexture(64, 0.12f);
         texSearch = CreateSearchIconTexture();
         texCompass = CreateCompassIconTexture();
-        texCenter = CreateCenterIconTexture();
+        texGear = CreateGearIconTexture(new Color(0.118f, 0.161f, 0.231f, 1.0f));
+        texGearActive = CreateGearIconTexture(Color.white);
         texRoom = CreateRoomIconTexture();
         texRestroom = CreateRestroomIconTexture();
         texElevator = CreateElevatorIconTexture();
@@ -2380,11 +2450,11 @@ public sealed class NavHudOverlay
         return tex;
     }
 
-    Texture2D CreateCenterIconTexture()
+    Texture2D CreateGearIconTexture(Color c)
     {
         const int s = 48;
         Texture2D tex = NewIconTex(s);
-        Color c = new Color(0.118f, 0.161f, 0.231f, 1.0f);
+        const float toothPeriod = Mathf.PI * 0.25f; // 8 teeth
         for (int y = 0; y < s; ++y)
         {
             for (int x = 0; x < s; ++x)
@@ -2392,12 +2462,13 @@ public sealed class NavHudOverlay
                 float px = (x + 0.5f) / s - 0.5f;
                 float py = (y + 0.5f) / s - 0.5f;
                 float r = Mathf.Sqrt(px * px + py * py);
-                float ring = AaStep(Mathf.Abs(r - 0.28f), 0.045f);
-                float dot = AaStep(r, 0.095f);
-                float ticks = 0.0f;
-                if (Mathf.Abs(px) < 0.045f && Mathf.Abs(py) > 0.22f && Mathf.Abs(py) < 0.42f) ticks = 1.0f;
-                if (Mathf.Abs(py) < 0.045f && Mathf.Abs(px) > 0.22f && Mathf.Abs(px) < 0.42f) ticks = 1.0f;
-                float a = Mathf.Clamp01(Mathf.Max(ring, Mathf.Max(dot, ticks)));
+                float ang = Mathf.Atan2(py, px) + Mathf.PI;
+                float phase = Mathf.Repeat(ang + toothPeriod * 0.5f, toothPeriod) - toothPeriod * 0.5f;
+                float toothEdge = 1.0f - Mathf.Clamp01((Mathf.Abs(phase) - 0.145f) / 0.055f);
+                float outerR = Mathf.Lerp(0.305f, 0.405f, toothEdge);
+                float outer = Mathf.Clamp01((outerR - r) / 0.025f + 0.5f);
+                float hole = Mathf.Clamp01((r - 0.135f) / 0.025f + 0.5f);
+                float a = outer * hole;
                 tex.SetPixel(x, y, new Color(c.r, c.g, c.b, a));
             }
         }

@@ -241,6 +241,13 @@ public sealed class NavGuidanceVisuals
         UpdatePinVisibility();
     }
 
+    public void ClearStartPoint()
+    {
+        hasStart = false;
+        startFloor = -1;
+        UpdatePinVisibility();
+    }
+
     public void SetDestination(Vector3 pos, int floor, string roomObjName, bool active)
     {
         ClearRoomHighlight();

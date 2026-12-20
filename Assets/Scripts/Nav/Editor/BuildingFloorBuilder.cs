@@ -214,8 +214,9 @@ public static class BuildingFloorBuilder
         Color seminar = new Color(0.95f, 0.70f, 0.80f);
         return new Room[]
         {
-            // ---- 1F 灰色楼梯（9 处）----
+            // ---- 1F 灰色楼梯（11 处）----
             new Room { Name = "StairsNorthWestA1", X0 = 694, X1 = 755, Y0 = 233, Y1 = 302, Stair = true, Color = stair },
+            new Room { Name = "StairsNorthNarrow1", X0 = 824, X1 = 886, Y0 = 237, Y1 = 297, Stair = true, Color = stair },
             new Room { Name = "StairsNorthEastA1", X0 = 1019, X1 = 1081, Y0 = 230, Y1 = 300, Stair = true, Color = stair },
             new Room { Name = "StairsNorthMid1", X0 = 1021, X1 = 1060, Y0 = 436, Y1 = 494, Stair = true, Color = stair },
             new Room { Name = "StairsNorthSW1", X0 = 758, X1 = 821, Y0 = 560, Y1 = 603, Stair = true, Color = stair },
@@ -443,7 +444,7 @@ static Room[] BuildRooms3()
             new Room { Name = "StairsNorthWest4", X0 = 823, X1 = 885, Y0 = 884, Y1 = 949, Stair = true, Color = stair },
             new Room { Name = "StairsEastCore4", X0 = 1157, X1 = 1194, Y0 = 1084, Y1 = 1150, Stair = true, Color = stair },
             new Room { Name = "StairsSouthWest4", X0 = 864, X1 = 952, Y0 = 1218, Y1 = 1258, Stair = true, Color = stair },
-            new Room { Name = "StairsNorthLowerA4", X0 = 1181, X1 = 1287, Y0 = 618, Y1 = 680, Stair = true, Unreachable = true, Color = stair },
+            new Room { Name = "StairsNorthLowerA4", X0 = 1181, X1 = 1287, Y0 = 618, Y1 = 680, Stair = true, Color = stair },
 
             // Step 4: Restrooms
             new Room { Name = "RestroomNorthWest4", X0 = 891, X1 = 954, Y0 = 218, Y1 = 285, Color = wet },
@@ -2835,7 +2836,6 @@ static Room[] BuildRooms3()
 
     static readonly RectInt[] OutdoorStairs1 =
     {
-        new RectInt(823, 231, 65, 67),
         // 2F 室外双向楼梯落至 1F 地面的踏步轮廓（纯视觉无碰撞体，便于在 1F 识别上下 2F 入口）
         new RectInt(1274, 172, 109, 18), // 东北室外梯
         new RectInt(1174, 556, 22, 132), // 东中室外梯

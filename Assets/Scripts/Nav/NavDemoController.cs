@@ -100,6 +100,7 @@ public class NavDemoController : MonoBehaviour
     // 导航状态
     int viewedFloor;
     Vector3 startPos;
+    bool hasStart = true;
     int startFloor;
     string startObjName;
     string startLabelZh = string.Empty;
@@ -174,6 +175,7 @@ public class NavDemoController : MonoBehaviour
 
         startPos = FindInitialStartPosition(viewedFloor);
         startFloor = FloorIndexOf(startPos.y);
+        hasStart = true;
         UpdateStartDescription(null);
         visuals.SetStartPoint(startPos, startFloor);
 
@@ -201,7 +203,6 @@ public class NavDemoController : MonoBehaviour
                 bool nearNorth = Mathf.Abs(Mathf.DeltaAngle(targetYaw, 0.0f)) < 1.0f;
                 targetYaw = (is25D && nearNorth) ? Default25DYaw : 0.0f;
             },
-            OnCenterMap = () => CenterOnFloor(viewedFloor),
             OnToggleLanguage = () =>
             {
                 isEnglish = !isEnglish;
@@ -219,6 +220,7 @@ public class NavDemoController : MonoBehaviour
                 SyncHud();
             },
             OnCancelRoute = CancelRoute,
+            OnClearEndpoints = ClearEndpoints,
             OnToggleAvoidStairs = () =>
             {
                 if (avoidElevators) return;
@@ -870,6 +872,7 @@ public class NavDemoController : MonoBehaviour
         }
 
         touchSuppressMouseUntil = Time.unscaledTime + 0.18f;
+        if (hud != null) hud.HasSeenTouchInput = true;
 
         // 双指：纯缩放 + 中心跟随平移（禁用双指旋转，避免与缩放冲突）
         if (count >= 2)
@@ -1162,6 +1165,12 @@ public class NavDemoController : MonoBehaviour
         if (!plane.Raycast(ray, out float dist)) return;
 
         Vector3 pt = ray.GetPoint(dist);
+        int boxRoomIdx = FindRoomIndexAtFloorPoint(pt, viewedFloor);
+        if (boxRoomIdx >= 0)
+        {
+            StartNavigation(rooms[boxRoomIdx], boxRoomIdx);
+            return;
+        }
         if (!NavMesh.SamplePosition(pt, out NavMeshHit navHit, 3.0f, NavMesh.AllAreas))
         {
             hud?.ShowToast(isEnglish
@@ -1193,7 +1202,7 @@ public class NavDemoController : MonoBehaviour
         Ray ray = mainCam.ScreenPointToRay(screenPoint);
 
         // 优先检测是否右键点中了某个房间碰撞体
-        string hitRoomObj = null;
+        int hitRoomIdx = -1;
         if (Physics.Raycast(ray, out RaycastHit hitInfo, 400.0f) && hitInfo.collider != null)
         {
             string n = hitInfo.collider.gameObject.name;
@@ -1202,28 +1211,54 @@ public class NavDemoController : MonoBehaviour
                 if (rooms[i].Floor == viewedFloor &&
                     string.Equals(rooms[i].ObjName, n, StringComparison.OrdinalIgnoreCase))
                 {
-                    hitRoomObj = rooms[i].ObjName;
+                    hitRoomIdx = i;
                     break;
                 }
             }
         }
 
         Plane plane = new Plane(Vector3.up, new Vector3(0.0f, pickY, 0.0f));
-        if (!plane.Raycast(ray, out float dist)) return;
+        Vector3 pt = Vector3.zero;
+        bool hasPlanePt = plane.Raycast(ray, out float dist);
+        if (hasPlanePt) pt = ray.GetPoint(dist);
 
-        Vector3 pt = ray.GetPoint(dist);
-        if (!NavMesh.SamplePosition(pt, out NavMeshHit hit, 3.0f, NavMesh.AllAreas))
+        // 碰撞体未命中时，兜底按房间包围盒（教室/卫生间/开水房）或 2.6m 内电梯/楼梯落点吸附
+        if (hitRoomIdx < 0 && hasPlanePt)
         {
-            bool mobileUi = Application.isMobilePlatform || (hud != null && hud.IsPortraitLayout);
-            hud?.ShowToast(isEnglish
-                ? (mobileUi ? "Outside walkable area. Long-press a hallway or room floor." : "Outside walkable area. Right-click a hallway or room floor.")
-                : (mobileUi ? "此处不在可行走面上，请长按走廊或房间地面" : "此处不在可行走面上，请右键点击走廊或房间地面"));
-            return;
+            hitRoomIdx = FindRoomIndexAtFloorPoint(pt, viewedFloor);
         }
 
-        startPos = hit.position;
-        startFloor = FloorIndexOf(startPos.y);
-        UpdateStartDescription(hitRoomObj);
+        if (hitRoomIdx >= 0)
+        {
+            RoomEntry r = rooms[hitRoomIdx];
+            if (!NavMesh.SamplePosition(r.Center, out NavMeshHit roomHit, 3.5f, NavMesh.AllAreas))
+            {
+                string nm = isEnglish ? r.DisplayNameEn : r.DisplayNameZh;
+                hud?.ShowToast(isEnglish ? ("No walkable floor near " + nm) : (nm + " 附近无可行走面"));
+                return;
+            }
+            startPos = roomHit.position;
+            startFloor = r.Floor;
+            startObjName = r.ObjName;
+            startLabelZh = r.DisplayNameZh;
+            startLabelEn = r.DisplayNameEn;
+        }
+        else
+        {
+            if (!hasPlanePt) return;
+            if (!NavMesh.SamplePosition(pt, out NavMeshHit hit, 3.0f, NavMesh.AllAreas))
+            {
+                bool mobileUi = Application.isMobilePlatform || (hud != null && hud.HasSeenTouchInput);
+                hud?.ShowToast(isEnglish
+                    ? (mobileUi ? "Outside walkable area. Long-press a hallway or room floor." : "Outside walkable area. Right-click a hallway or room floor.")
+                    : (mobileUi ? "此处不在可行走面上，请长按走廊或房间地面" : "此处不在可行走面上，请右键点击走廊或房间地面"));
+                return;
+            }
+            startPos = hit.position;
+            startFloor = FloorIndexOf(startPos.y);
+            UpdateStartDescription(null);
+        }
+        hasStart = true;
         visuals.SetStartPoint(startPos, startFloor);
         hud?.ShowToast(isEnglish
             ? ("Start: " + startFloor + "F " + startLabelEn)
@@ -1237,6 +1272,28 @@ public class NavDemoController : MonoBehaviour
         {
             SyncHud();
         }
+    }
+
+    int FindRoomIndexAtFloorPoint(Vector3 pt, int floor)
+    {
+        int bestRoomIdx = -1;
+        float bestArea = float.MaxValue;
+        for (int i = 0; i < rooms.Count; ++i)
+        {
+            RoomEntry rm = rooms[i];
+            if (rm.Floor != floor || rm.WorldSizeXZ.x <= 0.1f || rm.WorldSizeXZ.y <= 0.1f) continue;
+            if (Mathf.Abs(pt.x - rm.Center.x) <= rm.WorldSizeXZ.x * 0.5f &&
+                Mathf.Abs(pt.z - rm.Center.z) <= rm.WorldSizeXZ.y * 0.5f)
+            {
+                float area = rm.WorldSizeXZ.x * rm.WorldSizeXZ.y;
+                if (area < bestArea)
+                {
+                    bestArea = area;
+                    bestRoomIdx = i;
+                }
+            }
+        }
+        return bestRoomIdx;
     }
 
     void SetStartByIndex(int idx)
@@ -1255,6 +1312,7 @@ public class NavDemoController : MonoBehaviour
         startObjName = r.ObjName;
         startLabelZh = r.DisplayNameZh;
         startLabelEn = r.DisplayNameEn;
+        hasStart = true;
         visuals.SetStartPoint(startPos, startFloor);
         hud?.ExitStartPickMode();
         hud?.ShowToast(isEnglish
@@ -1275,7 +1333,7 @@ public class NavDemoController : MonoBehaviour
 
     void SwapStartAndDestination()
     {
-        if (!hasRoute) return;
+        if (!hasRoute || !hasStart) return;
 
         Vector3 oldStartPos = startPos;
         int oldStartFloor = startFloor;
@@ -1393,6 +1451,13 @@ public class NavDemoController : MonoBehaviour
 
     void StartNavigation(RoomEntry dest, int destIdx, bool closePicker = true)
     {
+        if (!hasStart)
+        {
+            hud?.ShowToast(isEnglish
+                ? "Set a start point first (R-click/long-press map or tap Start slot)"
+                : "请先设置出发地（右键/长按地图，或点击上方出发地槽位）");
+            return;
+        }
         Vector3 from = startPos;
         from.y = FloorYOf(startFloor) + 0.15f;
         string destName = isEnglish ? dest.DisplayNameEn : dest.DisplayNameZh;
@@ -1685,6 +1750,29 @@ public class NavDemoController : MonoBehaviour
         SyncHud();
     }
 
+    void ClearEndpoints()
+    {
+        hasStart = false;
+        startFloor = -1;
+        startObjName = null;
+        startLabelZh = string.Empty;
+        startLabelEn = string.Empty;
+        hasRoute = false;
+        activeDestIndex = -1;
+        demoPlaying = false;
+        routePoints = null;
+        routeSteps.Clear();
+        totalMeters = 0.0f;
+        routeSummary = string.Empty;
+        visuals.ClearStartPoint();
+        visuals.SetRoute(null);
+        visuals.SetDestination(Vector3.zero, -1, null, false);
+        visuals.SetDemoMarker(Vector3.zero, -1, false);
+        hud?.ExitStartPickMode();
+        hud?.ShowToast(isEnglish ? "Start & destination cleared" : "已清除起点和终点");
+        SyncHud();
+    }
+
     void BuildRouteSteps(Vector3[] pts, RoomEntry dest)
     {
         routeSteps.Clear();
@@ -1798,13 +1886,13 @@ public class NavDemoController : MonoBehaviour
     void SyncHud()
     {
         if (hud == null) return;
-        string startName = startFloor + "F " + (isEnglish ? startLabelEn : startLabelZh);
+        string startName = hasStart ? (startFloor + "F " + (isEnglish ? startLabelEn : startLabelZh)) : string.Empty;
         string destName = hasRoute ? (activeDest.Floor + "F " + (isEnglish ? activeDest.DisplayNameEn : activeDest.DisplayNameZh)) : string.Empty;
         NavHudOverlay.HudState state = new NavHudOverlay.HudState
         {
             IsEnglish = isEnglish,
             ViewedFloor = viewedFloor,
-            StartFloor = startFloor,
+            StartFloor = hasStart ? startFloor : -1,
             DestFloor = hasRoute ? activeDest.Floor : -1,
             ActiveDestIndex = activeDestIndex,
             Is25D = is25D,

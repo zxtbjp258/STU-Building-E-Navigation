@@ -42,7 +42,7 @@
 .shadow-rail-wrap {
     position: absolute;
     right: 14px;
-    top: 200px;
+    top: 64px;
     padding: 0;
 }
 
@@ -725,6 +725,26 @@
     top: 14px;
     right: 14px;
     flex-direction: column;
+    align-items: flex-end;
+}
+
+#top-right-bar {
+    flex-direction: row;
+    align-items: center;
+}
+
+.top-bar-item-left {
+    margin-right: 8px;
+    margin-bottom: 0;
+}
+
+.top-bar-item {
+    margin-bottom: 0;
+}
+
+#top-right-tools-drawer {
+    margin-top: 8px;
+    flex-direction: column;
     align-items: center;
 }
 
@@ -759,6 +779,16 @@
     background-color: #1D4ED8;
     border-color: #1D4ED8;
     border-bottom-color: #1E40AF;
+}
+
+.circle-tool-btn--disabled {
+    opacity: 0.45;
+}
+
+.circle-tool-btn--disabled:hover {
+    background-color: #FFFFFF;
+    border-color: rgba(15, 23, 42, 0.10);
+    border-bottom-color: rgba(15, 23, 42, 0.16);
 }
 
 .circle-tool-label {
@@ -1272,6 +1302,15 @@
     margin-bottom: 7px;
 }
 
+.hud--portrait .top-bar-item-left {
+    margin-right: 7px;
+    margin-bottom: 0;
+}
+
+.hud--portrait .top-bar-item {
+    margin-bottom: 0;
+}
+
 .hud--portrait .circle-tool-btn {
     width: 38px;
     height: 38px;
@@ -1279,9 +1318,9 @@
 }
 
 .hud--portrait #status-toast {
-    max-width: 72%;
+    max-width: 66%;
     margin-left: 12px;
-    margin-right: 58px;
+    margin-right: 104px;
     padding: 7px 12px;
     border-radius: 14px;
 }
