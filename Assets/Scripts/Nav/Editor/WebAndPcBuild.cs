@@ -221,18 +221,6 @@ public static class WebAndPcBuild
     {
         string headersPath = Path.Combine(webDir, "_headers");
         File.WriteAllText(headersPath,
-            "/Build/*.wasm.br\n" +
-            "  Content-Type: application/wasm\n" +
-            "  Content-Encoding: br\n" +
-            "  Cache-Control: public, max-age=31536000, immutable\n\n" +
-            "/Build/*.js.br\n" +
-            "  Content-Type: application/javascript; charset=utf-8\n" +
-            "  Content-Encoding: br\n" +
-            "  Cache-Control: public, max-age=31536000, immutable\n\n" +
-            "/Build/*.data.br\n" +
-            "  Content-Type: application/octet-stream\n" +
-            "  Content-Encoding: br\n" +
-            "  Cache-Control: public, max-age=31536000, immutable\n\n" +
             "/Build/*.loader.js\n" +
             "  Content-Type: application/javascript; charset=utf-8\n" +
             "  Cache-Control: public, max-age=31536000, immutable\n\n" +
