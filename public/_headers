@@ -1,0 +1,11 @@
+/Build/*
+  Cache-Control: public, max-age=604800
+
+/TemplateData/*
+  Cache-Control: public, max-age=604800
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
