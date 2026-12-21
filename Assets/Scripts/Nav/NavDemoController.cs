@@ -191,13 +191,6 @@ public class NavDemoController : MonoBehaviour
             OnSelectStart = SetStartByIndex,
             OnSwapEndpoints = SwapStartAndDestination,
             OnFocusRouteStep = FocusRouteStep,
-            OnToggle25D = () =>
-            {
-                is25D = !is25D;
-                targetPitch = is25D ? 58.0f : 90.0f;
-                targetYaw = is25D ? Default25DYaw : 0.0f;
-                SyncHud();
-            },
             OnResetNorth = () =>
             {
                 bool nearNorth = Mathf.Abs(Mathf.DeltaAngle(targetYaw, 0.0f)) < 1.0f;

@@ -1318,9 +1318,12 @@
 }
 
 .hud--portrait #status-toast {
-    max-width: 66%;
-    margin-left: 12px;
-    margin-right: 104px;
+    align-self: flex-start;
+    left: 12px;
+    right: auto;
+    max-width: 296px;
+    margin-left: 0;
+    margin-right: 0;
     padding: 7px 12px;
     border-radius: 14px;
 }

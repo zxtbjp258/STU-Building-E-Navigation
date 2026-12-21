@@ -68,7 +68,6 @@ public sealed class NavHudOverlay
         public Action<int> OnSelectStart;
         public Action OnSwapEndpoints;
         public Action<int, Vector3> OnFocusRouteStep;
-        public Action OnToggle25D;
         public Action OnResetNorth;
         public Action OnToggleLanguage;
         public Action OnToggleDemoPlay;
@@ -153,10 +152,7 @@ public sealed class NavHudOverlay
     bool toolsMenuExpanded = false;
     Button btnToggleLang;
     Label btnToggleLangLabel;
-    Button btnToggle25D;
-    Label btnToggle25DLabel;
     Button clearBtn;
-    Label clearBtnLabel;
     Button helpBtn;
     VisualElement floorRailWrap;
     VisualElement floorRail;
@@ -183,6 +179,7 @@ public sealed class NavHudOverlay
     Texture2D texCompass;
     Texture2D texGear;
     Texture2D texGearActive;
+    Texture2D texEraser;
     Texture2D texRoom;
     Texture2D texRestroom;
     Texture2D texElevator;
@@ -398,7 +395,6 @@ public sealed class NavHudOverlay
         }
 
         // 工具栏状态
-        btnToggle25DLabel.text = state.Is25D ? "2.5D" : "2D";
         btnToggleLangLabel.text = state.IsEnglish ? "EN" : "中";
         if (clearBtn != null)
         {
@@ -538,8 +534,7 @@ public sealed class NavHudOverlay
         if (compassBtn != null) compassBtn.tooltip = en ? "Compass (North / default tilt)" : "正北方向（点击归北/默认倾角）";
         if (toolsMenuBtn != null) toolsMenuBtn.tooltip = en ? "More tools" : "展开/收起工具菜单";
         if (btnToggleLang != null) btnToggleLang.tooltip = en ? "Switch Language" : "切换中英文";
-        if (btnToggle25D != null) btnToggle25D.tooltip = en ? "Toggle 2.5D / 2D view" : "切换 2.5D / 2D 俯视";
-        if (clearBtn != null) clearBtn.tooltip = en ? "Clear start & destination (CE)" : "清除起点和终点 (CE)";
+        if (clearBtn != null) clearBtn.tooltip = en ? "Clear start & destination" : "清除起点和终点";
         if (helpBtn != null) helpBtn.tooltip = en ? "Controls" : "操作指南";
     }
 
@@ -1093,6 +1088,11 @@ public sealed class NavHudOverlay
             {
                 topRightTools.style.right = 12.0f + padRight;
             }
+            if (toastLabel != null)
+            {
+                toastLabel.style.left = 12.0f + padLeft;
+                toastLabel.style.maxWidth = Mathf.Max(140.0f, panelW - 12.0f - padLeft - 104.0f - padRight);
+            }
             if (roomSheetCard != null)
             {
                 roomSheetCard.style.maxHeight = Mathf.Clamp(panelH * 0.60f, 260.0f, 560.0f);
@@ -1132,7 +1132,7 @@ public sealed class NavHudOverlay
             if (floorRailWrap != null)
             {
                 floorRailWrap.style.display = DisplayStyle.Flex;
-                floorRailWrap.style.top = (toolsMenuExpanded ? 248.0f : 64.0f) + padTop;
+                floorRailWrap.style.top = (toolsMenuExpanded ? 202.0f : 64.0f) + padTop;
                 floorRailWrap.style.right = baseMargin + padRight;
                 floorRailWrap.style.left = StyleKeyword.Auto;
                 floorRailWrap.style.bottom = StyleKeyword.Auto;
@@ -1150,6 +1150,8 @@ public sealed class NavHudOverlay
             if (toastLabel != null)
             {
                 toastLabel.style.top = 16.0f + padTop;
+                toastLabel.style.left = StyleKeyword.Null;
+                toastLabel.style.maxWidth = StyleKeyword.Null;
             }
             if (roomSheetCard != null)
             {
@@ -1176,7 +1178,7 @@ public sealed class NavHudOverlay
         }
         if (!isPortraitLayout && floorRailWrap != null)
         {
-            floorRailWrap.style.top = (toolsMenuExpanded ? 248.0f : 64.0f) + safeTopPanel;
+            floorRailWrap.style.top = (toolsMenuExpanded ? 202.0f : 64.0f) + safeTopPanel;
         }
     }
 
@@ -1192,7 +1194,7 @@ public sealed class NavHudOverlay
         }
         if (toastLabel != null)
         {
-            toastLabel.style.top = safeTopPanel + (idle ? 64.0f : 108.0f);
+            toastLabel.style.top = safeTopPanel + (idle ? 68.0f : 112.0f);
         }
         if (floorRailWrap != null)
         {
@@ -1661,29 +1663,17 @@ public sealed class NavHudOverlay
         langWrap.Add(btnToggleLang);
         topRightToolsDrawer.Add(langWrap);
 
-        // 2.5D / 2D 切换
-        VisualElement modeWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
-        btnToggle25D = new Button(() => cachedActions.OnToggle25D?.Invoke());
-        btnToggle25D.focusable = false;
-        btnToggle25D.AddToClassList("circle-tool-btn");
-        btnToggle25D.tooltip = "切换 2.5D / 2D 俯视";
-        btnToggle25DLabel = new Label("2.5D");
-        btnToggle25DLabel.AddToClassList("circle-tool-label");
-        btnToggle25DLabel.pickingMode = PickingMode.Ignore;
-        btnToggle25D.Add(btnToggle25DLabel);
-        modeWrap.Add(btnToggle25D);
-        topRightToolsDrawer.Add(modeWrap);
-
-        // 清除起点和终点 (CE)
+        // 清除起点和终点（橡皮擦图标）
         VisualElement clearWrap = CreateShadowWrap("shadow-circle-wrap", texCircleShadow);
         clearBtn = new Button(() => cachedActions.OnClearEndpoints?.Invoke());
         clearBtn.focusable = false;
         clearBtn.AddToClassList("circle-tool-btn");
-        clearBtn.tooltip = "清除起点和终点 (CE)";
-        clearBtnLabel = new Label("CE");
-        clearBtnLabel.AddToClassList("circle-tool-label");
-        clearBtnLabel.pickingMode = PickingMode.Ignore;
-        clearBtn.Add(clearBtnLabel);
+        clearBtn.tooltip = "清除起点和终点";
+        VisualElement clearIcon = new VisualElement();
+        clearIcon.AddToClassList("tool-icon-22");
+        clearIcon.pickingMode = PickingMode.Ignore;
+        clearIcon.style.backgroundImage = new StyleBackground(texEraser);
+        clearBtn.Add(clearIcon);
         clearWrap.Add(clearBtn);
         topRightToolsDrawer.Add(clearWrap);
 
@@ -2264,6 +2254,7 @@ public sealed class NavHudOverlay
         texCompass = CreateCompassIconTexture();
         texGear = CreateGearIconTexture(new Color(0.118f, 0.161f, 0.231f, 1.0f));
         texGearActive = CreateGearIconTexture(Color.white);
+        texEraser = CreateEraserIconTexture(new Color(0.118f, 0.161f, 0.231f, 1.0f));
         texRoom = CreateRoomIconTexture();
         texRestroom = CreateRestroomIconTexture();
         texElevator = CreateElevatorIconTexture();
@@ -2469,6 +2460,40 @@ public sealed class NavHudOverlay
                 float outer = Mathf.Clamp01((outerR - r) / 0.025f + 0.5f);
                 float hole = Mathf.Clamp01((r - 0.135f) / 0.025f + 0.5f);
                 float a = outer * hole;
+                tex.SetPixel(x, y, new Color(c.r, c.g, c.b, a));
+            }
+        }
+        tex.Apply();
+        ownedTextures.Add(tex);
+        return tex;
+    }
+
+    Texture2D CreateEraserIconTexture(Color c)
+    {
+        const int s = 48;
+        Texture2D tex = NewIconTex(s);
+        const float invSqrt2 = 0.70710678f;
+        Vector2 baseA = new Vector2(0.24f, 0.20f);
+        Vector2 baseB = new Vector2(0.78f, 0.20f);
+        for (int y = 0; y < s; ++y)
+        {
+            for (int x = 0; x < s; ++x)
+            {
+                Vector2 p = new Vector2((x + 0.5f) / s, (y + 0.5f) / s);
+                float dx = p.x - 0.48f;
+                float dy = p.y - 0.52f;
+                float u = (dx + dy) * invSqrt2;
+                float v = (-dx + dy) * invSqrt2;
+                float bdx = Mathf.Abs(u) - 0.255f;
+                float bdy = Mathf.Abs(v) - 0.115f;
+                float dOuter = Mathf.Sqrt(Mathf.Max(bdx, 0.0f) * Mathf.Max(bdx, 0.0f) +
+                    Mathf.Max(bdy, 0.0f) * Mathf.Max(bdy, 0.0f)) + Mathf.Min(Mathf.Max(bdx, bdy), 0.0f) - 0.055f;
+                float outline = Mathf.Clamp01((0.033f - Mathf.Abs(dOuter)) / 0.024f + 0.5f);
+                float fillTop = Mathf.Clamp01((-dOuter) / 0.024f + 0.5f) * Mathf.Clamp01((u - 0.02f) / 0.024f + 0.5f);
+                float divider = Mathf.Clamp01((0.028f - Mathf.Abs(u - 0.02f)) / 0.024f + 0.5f) *
+                    Mathf.Clamp01((0.01f - dOuter) / 0.024f + 0.5f);
+                float baseLine = Mathf.Clamp01((0.032f - DistToSegment(p, baseA, baseB)) / 0.024f + 0.5f);
+                float a = Mathf.Clamp01(Mathf.Max(Mathf.Max(outline, fillTop), Mathf.Max(divider, baseLine)));
                 tex.SetPixel(x, y, new Color(c.r, c.g, c.b, a));
             }
         }
