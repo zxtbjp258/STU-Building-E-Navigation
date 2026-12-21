@@ -135,6 +135,7 @@ public sealed class NavHudOverlay
     ScrollView roomListScroll;
     readonly Button[] categoryChips = new Button[6];
     readonly Button[] towerBtns = new Button[3];
+    VisualElement prefRow;
     Button btnAvoidStairs;
     VisualElement boxAvoidStairs;
     Label lblAvoidStairs;
@@ -160,6 +161,7 @@ public sealed class NavHudOverlay
     // 底部路线卡 & 状态提示
     VisualElement bottomRouteWrap;
     VisualElement bottomCard;
+    VisualElement routeActionsRow;
     Label routeTitleLabel;
     VisualElement routeStepsRow;
     Button btnDemoPlay;
@@ -216,7 +218,8 @@ public sealed class NavHudOverlay
 
     public bool IsPortraitLayout => isPortraitLayout;
     public bool HasSeenTouchInput { get; set; }
-    bool IsTouchDevice => Application.isMobilePlatform || HasSeenTouchInput;
+    public bool ForceMobilePreview { get; set; }
+    bool IsTouchDevice => UnityEngine.Device.Application.isMobilePlatform || HasSeenTouchInput || ForceMobilePreview;
 
     public bool IsSearchFocused
     {
@@ -371,24 +374,25 @@ public sealed class NavHudOverlay
         {
             mobileRouteToggleIcon.style.backgroundImage = new StyleBackground(DrawerOpen ? texChevronUp : texChevronDown);
         }
+        bool pickingStartNow = IsPickingStart || (IsTouchDevice && state.StartFloor < 0);
         if (mobileSheetTitle != null)
         {
-            mobileSheetTitle.text = IsPickingStart
+            mobileSheetTitle.text = pickingStartNow
                 ? (state.IsEnglish ? "Choose Start" : "选择出发地")
                 : (state.IsEnglish ? "Choose Destination" : "选择目的地");
         }
         if (roomSheetWrap != null) roomSheetWrap.style.display = DrawerOpen ? DisplayStyle.Flex : DisplayStyle.None;
         if (pickModeBanner != null) pickModeBanner.style.display = IsPickingStart ? DisplayStyle.Flex : DisplayStyle.None;
-        bool mobileIdle = isPortraitLayout && !state.HasRoute && !IsPickingStart;
+        bool mobileIdle = isPortraitLayout && !state.HasRoute && !IsPickingStart && state.StartFloor < 0;
         SetClass(root, "hud--mobile-idle", mobileIdle);
         if (mobilePeekDock != null)
         {
-            mobilePeekDock.style.display = (isPortraitLayout && !DrawerOpen && !state.HasRoute) ? DisplayStyle.Flex : DisplayStyle.None;
+            mobilePeekDock.style.display = DisplayStyle.None;
         }
         if (searchPlaceholder != null && string.IsNullOrEmpty(SearchQuery))
         {
-            searchPlaceholder.text = IsPickingStart
-                ? (state.IsEnglish ? "Search start room..." : "搜索出发房间...")
+            searchPlaceholder.text = pickingStartNow
+                ? (state.IsEnglish ? "Search start: rooms, lifts..." : "搜索出发地：教室、电梯...")
                 : (state.HasRoute && !string.IsNullOrEmpty(state.DestinationLabel)
                     ? state.DestinationLabel
                     : (state.IsEnglish ? "Search rooms, WC, lifts..." : "搜索目的地：教室、电梯..."));
@@ -641,12 +645,12 @@ public sealed class NavHudOverlay
         bool dimNonDestRooms = lastState.HasRoute || facilityFilterActive;
 
         float leftCardRight = isPortraitLayout ? panelW : 294.0f;
-        bool mobileIdleBar = isPortraitLayout && !lastState.HasRoute && !IsPickingStart;
+        bool mobileIdleBar = isPortraitLayout && !lastState.HasRoute && !IsPickingStart && lastState.StartFloor < 0;
         float topSafeY = isPortraitLayout ? (safeTopPanel + (mobileIdleBar ? 66.0f : 114.0f)) : 32.0f;
         float topCollapsedBottom = safeTopPanel + (isPortraitLayout ? (mobileIdleBar ? 66.0f : 114.0f) : 142.0f);
         float topExpandedBottom = isPortraitLayout ? topCollapsedBottom : panelH;
         float bottomSafeY = isPortraitLayout
-            ? (DrawerOpen ? (panelH * 0.40f) : (lastState.HasRoute ? (panelH - safeBottomPanel - 208.0f) : (panelH - safeBottomPanel - 134.0f)))
+            ? (DrawerOpen ? (panelH * 0.40f) : (lastState.HasRoute ? (panelH - safeBottomPanel - 216.0f) : (panelH - safeBottomPanel - 66.0f)))
             : (panelH - 80.0f);
         float rightSafeX = panelW - (isPortraitLayout ? 60.0f : 72.0f);
 
@@ -1031,6 +1035,7 @@ public sealed class NavHudOverlay
         isPortraitLayout = sh > sw;
         if (prevPortrait != isPortraitLayout)
         {
+            if (isPortraitLayout) TowerFilterIndex = 0;
             listDirty = true;
             stateDirty = true;
         }
@@ -1072,6 +1077,26 @@ public sealed class NavHudOverlay
             {
                 desiredParent.Add(roomSheetWrap);
                 toastLabel?.BringToFront();
+            }
+        }
+
+        // 竖屏将“不走楼梯/不走电梯”移入路线卡片，平时抽屉更清爽；横屏/PC 维持原位
+        if (prefRow != null)
+        {
+            if (isPortraitLayout)
+            {
+                if (bottomCard != null && prefRow.parent != bottomCard)
+                {
+                    int actionsIdx = routeActionsRow != null ? bottomCard.IndexOf(routeActionsRow) : -1;
+                    if (actionsIdx >= 0) bottomCard.Insert(actionsIdx, prefRow);
+                    else bottomCard.Add(prefRow);
+                }
+            }
+            else if (roomSheetCard != null && prefRow.parent != roomSheetCard)
+            {
+                int insertIdx = listSectionLabel != null ? roomSheetCard.IndexOf(listSectionLabel) : -1;
+                if (insertIdx >= 0) roomSheetCard.Insert(insertIdx, prefRow);
+                else roomSheetCard.Add(prefRow);
             }
         }
 
@@ -1186,7 +1211,7 @@ public sealed class NavHudOverlay
     {
         if (!isPortraitLayout) return;
         float baseMargin = 12.0f;
-        bool idle = !lastState.HasRoute && !IsPickingStart;
+        bool idle = !lastState.HasRoute && !IsPickingStart && lastState.StartFloor < 0;
 
         if (topRightTools != null)
         {
@@ -1212,13 +1237,13 @@ public sealed class NavHudOverlay
                 if (lastState.HasRoute)
                 {
                     float cardH = bottomCard != null ? bottomCard.resolvedStyle.height : float.NaN;
-                    if (float.IsNaN(cardH) || cardH < 80.0f) cardH = lastRouteCardH > 80.0f ? lastRouteCardH : 148.0f;
+                    if (float.IsNaN(cardH) || cardH < 80.0f) cardH = lastRouteCardH > 80.0f ? lastRouteCardH : 168.0f;
                     else lastRouteCardH = cardH;
                     dockOffset = cardH + 10.0f;
                 }
                 else
                 {
-                    dockOffset = safeBottomPanel + 86.0f;
+                    dockOffset = safeBottomPanel + 12.0f;
                 }
                 floorRailWrap.style.bottom = dockOffset;
             }
@@ -1578,7 +1603,7 @@ public sealed class NavHudOverlay
         roomSheetCard.Add(towerSeg);
 
         // 路线偏好（不走楼梯 / 不走电梯，互斥）
-        VisualElement prefRow = new VisualElement();
+        prefRow = new VisualElement();
         prefRow.AddToClassList("pref-row");
         btnAvoidStairs = CreatePrefCheckbox("不走楼梯", false, () => cachedActions.OnToggleAvoidStairs?.Invoke(),
             out boxAvoidStairs, out lblAvoidStairs);
@@ -1684,10 +1709,10 @@ public sealed class NavHudOverlay
             bool mobileHint = IsTouchDevice;
             string msg = lastState.IsEnglish
                 ? (mobileHint
-                    ? "Drag: Pan · Tap: Destination · Long-press: Start · Pinch: Zoom"
+                    ? "Tap: Start, then Dest · Drag: Pan · Pinch: Zoom"
                     : "L-Click: Destination · L-Drag: Rotate · M-Drag: Pan · R-Click: Start")
                 : (mobileHint
-                    ? "单指拖动平移 · 轻点选目的地 · 长按设出发地 · 双指缩放"
+                    ? "轻点设起点，再点设终点 · 单指拖动 · 双指缩放"
                     : "左键选目的地 · 左键拖动旋转 · 中键拖动平移 · 右键选出发地");
             ShowToast(msg, 3.8f);
         });
@@ -1741,8 +1766,8 @@ public sealed class NavHudOverlay
         rInfo.Add(routeStepsRow);
         bottomCard.Add(rInfo);
 
-        VisualElement rActions = new VisualElement();
-        rActions.AddToClassList("route-actions-row");
+        routeActionsRow = new VisualElement();
+        routeActionsRow.AddToClassList("route-actions-row");
         btnDemoPlay = new Button(() => cachedActions.OnToggleDemoPlay?.Invoke());
         btnDemoPlay.text = "开始演示";
         btnDemoPlay.focusable = false;
@@ -1755,10 +1780,10 @@ public sealed class NavHudOverlay
         btnCancel.text = "×";
         btnCancel.focusable = false;
         btnCancel.AddToClassList("close-circle-btn");
-        rActions.Add(btnDemoPlay);
-        rActions.Add(btnSpeed);
-        rActions.Add(btnCancel);
-        bottomCard.Add(rActions);
+        routeActionsRow.Add(btnDemoPlay);
+        routeActionsRow.Add(btnSpeed);
+        routeActionsRow.Add(btnCancel);
+        bottomCard.Add(routeActionsRow);
 
         bottomRouteWrap.Add(bottomCard);
         root.Add(bottomRouteWrap);

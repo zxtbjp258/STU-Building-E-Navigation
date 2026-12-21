@@ -25,6 +25,8 @@ public class NavDemoController : MonoBehaviour
     public float orthographicSize = 48.0f;
     public bool alignLowerFloors = false;
     public float cameraHeightAboveFloor = 4.3f;
+    [Header("PC 预览安卓模式（仅 Editor 生效，运行时可按 F2 切换）")]
+    public bool previewMobileInEditor = false;
 
     struct RoomEntry
     {
@@ -56,6 +58,7 @@ public class NavDemoController : MonoBehaviour
     readonly List<TransitInfo> transits = new List<TransitInfo>();
     readonly List<int> availableFloors = new List<int>();
     readonly Dictionary<int, GameObject> floorRoots = new Dictionary<int, GameObject>();
+    readonly Dictionary<int, Bounds> floorBounds = new Dictionary<int, Bounds>();
     OffMeshLink[] verticalLinks = Array.Empty<OffMeshLink>();
 
     NavGuidanceVisuals visuals;
@@ -88,14 +91,23 @@ public class NavDemoController : MonoBehaviour
     // 移动端触控手势状态
     bool touchActive;
     bool touchMoved;
-    bool touchLongPressed;
     bool touchStartedOverLabel;
     int activeTouchFingerId = -1;
     Vector2 touchStartPos;
     Vector2 lastTouchPos;
-    float touchDownTime;
     float touchSuppressMouseUntil;
     float suppressLabelClickUntil;
+
+    bool IsMobileMode
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (previewMobileInEditor) return true;
+#endif
+            return UnityEngine.Device.Application.isMobilePlatform || (hud != null && hud.HasSeenTouchInput);
+        }
+    }
 
     // 导航状态
     int viewedFloor;
@@ -138,7 +150,7 @@ public class NavDemoController : MonoBehaviour
 
     void StartInternal()
     {
-        if (Application.isMobilePlatform)
+        if (UnityEngine.Device.Application.isMobilePlatform)
         {
             Application.targetFrameRate = 60;
             Input.multiTouchEnabled = true;
@@ -166,6 +178,7 @@ public class NavDemoController : MonoBehaviour
         ConfigureVerticalLinks();
         LoadTransitLandings();
         SortAndBuildHudItems();
+        BuildFloorBounds();
 
         visuals = new NavGuidanceVisuals();
         visuals.Initialize(baseFloorY, baseFloor, FloorHeight, IsNearElevator);
@@ -173,19 +186,39 @@ public class NavDemoController : MonoBehaviour
         SetupCamera();
         SetViewedFloor(viewedFloor);
 
-        startPos = FindInitialStartPosition(viewedFloor);
-        startFloor = FloorIndexOf(startPos.y);
-        hasStart = true;
-        UpdateStartDescription(null);
-        visuals.SetStartPoint(startPos, startFloor);
+        if (IsMobileMode)
+        {
+            hasStart = false;
+            startFloor = -1;
+            startObjName = null;
+            startLabelZh = string.Empty;
+            startLabelEn = string.Empty;
+        }
+        else
+        {
+            startPos = FindInitialStartPosition(viewedFloor);
+            startFloor = FloorIndexOf(startPos.y);
+            hasStart = true;
+            UpdateStartDescription(null);
+            visuals.SetStartPoint(startPos, startFloor);
+        }
 
         hud = new NavHudOverlay();
+#if UNITY_EDITOR
+        hud.ForceMobilePreview = previewMobileInEditor;
+#endif
         hudActions = new NavHudOverlay.HudActions
         {
             OnSelectFloor = SelectFloorManually,
             OnSelectDestination = idx =>
             {
                 if (Time.unscaledTime < suppressLabelClickUntil) return;
+                if (IsMobileMode && !hasStart)
+                {
+                    SetStartByIndex(idx);
+                    hud?.ClosePickerAfterSelect();
+                    return;
+                }
                 StartNavigationByIndex(idx);
             },
             OnSelectStart = SetStartByIndex,
@@ -253,12 +286,13 @@ public class NavDemoController : MonoBehaviour
         }
 
         CenterOnFloor(viewedFloor);
+        camOrthoSize = targetOrthoSize;
         SyncHud();
-        if (Application.isMobilePlatform)
+        if (IsMobileMode)
         {
             hud?.ShowToast(isEnglish
-                ? "Drag: Pan · Tap: Destination · Long-press: Start · Pinch: Zoom"
-                : "单指拖动平移 · 轻点选目的地 · 长按设出发地 · 双指缩放", 3.4f);
+                ? "Tap to set start, tap again for destination · Drag to pan"
+                : "轻点设起点，再点设终点 · 单指拖动 · 双指缩放", 3.4f);
         }
         else
         {
@@ -312,7 +346,7 @@ public class NavDemoController : MonoBehaviour
         targetOrthoSize = camOrthoSize;
         mainCam.orthographicSize = camOrthoSize;
         mainCam.nearClipPlane = 5.0f;
-        mainCam.farClipPlane = 240.0f;
+        mainCam.farClipPlane = 320.0f;
         mainCam.allowMSAA = true;
         mainCam.allowHDR = false;
         mainCam.clearFlags = CameraClearFlags.SolidColor;
@@ -392,14 +426,73 @@ public class NavDemoController : MonoBehaviour
         targetOrthoSize = ComputeIdealOrthoSize(floor);
     }
 
+    void BuildFloorBounds()
+    {
+        floorBounds.Clear();
+        for (int i = 0; i < rooms.Count; ++i)
+        {
+            RoomEntry r = rooms[i];
+            Vector3 size = new Vector3(
+                Mathf.Max(4.0f, r.WorldSizeXZ.x),
+                1.0f,
+                Mathf.Max(4.0f, r.WorldSizeXZ.y));
+            Bounds rb = new Bounds(r.Center, size);
+            if (floorBounds.TryGetValue(r.Floor, out Bounds existing))
+            {
+                existing.Encapsulate(rb);
+                floorBounds[r.Floor] = existing;
+            }
+            else
+            {
+                floorBounds[r.Floor] = rb;
+            }
+        }
+    }
+
+    void ClampCamFocusToFloor(int floor)
+    {
+        if (!floorBounds.TryGetValue(floor, out Bounds b)) return;
+        // 保持屏幕中心位于本层建筑范围内，防止网页端/移动端将地图拖出屏幕
+        const float padX = 6.0f;
+        const float padZ = 10.0f;
+        camFocus.x = Mathf.Clamp(camFocus.x, b.min.x - padX, b.max.x + padX);
+        camFocus.z = Mathf.Clamp(camFocus.z, b.min.z - padZ, b.max.z + padZ);
+    }
+
+    float GetMinOrthoSize()
+    {
+        float aspect = Screen.width / (float)Mathf.Max(Screen.height, 1);
+        if (aspect < 0.85f)
+        {
+            // 手机竖屏最大放大保持约 20m 横向视野（2~3 间教室+走廊）
+            return Mathf.Clamp(10.0f / Mathf.Max(0.42f, aspect), 14.0f, 22.0f);
+        }
+        return 10.0f;
+    }
+
+    float GetMaxOrthoSize(int floor)
+    {
+        float aspect = Screen.width / (float)Mathf.Max(Screen.height, 1);
+        if (aspect < 0.85f)
+        {
+            // 按实测建筑 2.5D 投影尺寸：1F-5F(南北栋) 9:20≈160、9:16≈128；6F-8F(仅南栋) 9:20≈98、9:16≈78
+            float target = floor >= 6
+                ? (44.0f / Mathf.Max(0.42f, aspect))
+                : (72.0f / Mathf.Max(0.42f, aspect));
+            return Mathf.Clamp(target, floor >= 6 ? 68.0f : 105.0f, floor >= 6 ? 100.0f : 165.0f);
+        }
+        return floor >= 6 ? 78.0f : 115.0f;
+    }
+
     float ComputeIdealOrthoSize(int floor)
     {
         float baseSize = floor >= 6 ? 34.0f : 50.0f;
         float aspect = Screen.width / (float)Mathf.Max(Screen.height, 1);
         if (aspect < 0.85f)
         {
-            // 手机竖屏按屏幕宽高比适度放大视野，避免左右楼翼裁切
-            return Mathf.Clamp(baseSize * (0.90f / Mathf.Max(0.45f, aspect)), baseSize, 74.0f);
+            // 手机竖屏按屏幕宽高比放大初始视野，兼顾南北两栋整体辨识度
+            float target = floor >= 6 ? (34.0f / Mathf.Max(0.45f, aspect)) : (58.0f / Mathf.Max(0.42f, aspect));
+            return Mathf.Clamp(target, baseSize, Mathf.Min(floor >= 6 ? 76.0f : 130.0f, GetMaxOrthoSize(floor)));
         }
         return baseSize;
     }
@@ -890,7 +983,7 @@ public class NavDemoController : MonoBehaviour
             if (prevDist > 12.0f && curDist > 12.0f)
             {
                 float ratio = prevDist / curDist;
-                targetOrthoSize = Mathf.Clamp(targetOrthoSize * ratio, 9.0f, 95.0f);
+                targetOrthoSize = Mathf.Clamp(targetOrthoSize * ratio, GetMinOrthoSize(), GetMaxOrthoSize(viewedFloor));
             }
 
             Vector2 prevMid = (prev0 + prev1) * 0.5f;
@@ -899,7 +992,7 @@ public class NavDemoController : MonoBehaviour
             return true;
         }
 
-        // 单指：轻点选目的地 / 拖动平移 / 长按设出发地
+        // 单指：拖动平移 / 轻点（无起点时设起点，有起点时设终点）
         Touch t = Input.GetTouch(0);
         if (t.phase == TouchPhase.Began)
         {
@@ -910,11 +1003,9 @@ public class NavDemoController : MonoBehaviour
                 touchActive = true;
                 activeTouchFingerId = t.fingerId;
                 touchMoved = false;
-                touchLongPressed = false;
                 touchStartedOverLabel = overUi;
                 touchStartPos = t.position;
                 lastTouchPos = t.position;
-                touchDownTime = Time.unscaledTime;
             }
             else
             {
@@ -938,15 +1029,10 @@ public class NavDemoController : MonoBehaviour
                     suppressLabelClickUntil = Time.unscaledTime + 0.14f;
                     PanCameraByScreenDelta(delta);
                 }
-                else if (!touchLongPressed && !touchStartedOverLabel && (Time.unscaledTime - touchDownTime) >= 0.45f)
-                {
-                    touchLongPressed = true;
-                    TrySetStartFromClick(t.position);
-                }
             }
             else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
             {
-                if (t.phase == TouchPhase.Ended && !touchMoved && !touchLongPressed && !touchStartedOverLabel)
+                if (t.phase == TouchPhase.Ended && !touchMoved && !touchStartedOverLabel)
                 {
                     bool overUi = hud != null && hud.IsPointerOverUi(t.position);
                     if (!overUi)
@@ -972,6 +1058,27 @@ public class NavDemoController : MonoBehaviour
 
     void HandleKeyboard(float dt)
     {
+#if UNITY_EDITOR
+        if (Input.GetKeyDown(KeyCode.F2))
+        {
+            previewMobileInEditor = !previewMobileInEditor;
+            if (hud != null) hud.ForceMobilePreview = previewMobileInEditor;
+            if (previewMobileInEditor && !hasRoute)
+            {
+                hasStart = false;
+                startFloor = -1;
+                startObjName = null;
+                startLabelZh = string.Empty;
+                startLabelEn = string.Empty;
+                visuals.ClearStartPoint();
+            }
+            SyncHud();
+            hud?.ShowToast(previewMobileInEditor
+                ? "已开启安卓交互预览（轻点起点→再点终点，左键拖动平移）"
+                : "已切回 PC 交互模式", 2.4f);
+        }
+#endif
+
         if (Input.GetKeyDown(KeyCode.F))
         {
             hud.DrawerOpen = !hud.DrawerOpen;
@@ -1009,8 +1116,9 @@ public class NavDemoController : MonoBehaviour
     {
         bool overUi = hud != null && hud.IsPointerOverUi(Input.mousePosition);
         bool overCard = hud != null && hud.IsPointerOverCard(Input.mousePosition);
+        bool mobileMousePreview = IsMobileMode;
 
-        // 左键单击：选目的地；按住左键拖动：2.5D 旋转视角
+        // 左键单击：选点；按住左键拖动：PC 旋转视角，移动端预览模式平移地图
         if (Input.GetMouseButtonDown(0) && !overUi)
         {
             leftDown = true;
@@ -1028,9 +1136,16 @@ public class NavDemoController : MonoBehaviour
                 leftDragged = true;
             }
 
-            if (leftDragged && is25D)
+            if (leftDragged)
             {
-                targetYaw += delta.x * 0.35f;
+                if (mobileMousePreview)
+                {
+                    PanCameraByScreenDelta(delta);
+                }
+                else if (is25D)
+                {
+                    targetYaw += delta.x * 0.35f;
+                }
             }
         }
 
@@ -1107,7 +1222,7 @@ public class NavDemoController : MonoBehaviour
             if (Mathf.Abs(scroll) > 0.001f)
             {
                 float factor = scroll > 0.0f ? 0.84f : 1.19f;
-                targetOrthoSize = Mathf.Clamp(targetOrthoSize * factor, 9.0f, 95.0f);
+                targetOrthoSize = Mathf.Clamp(targetOrthoSize * factor, GetMinOrthoSize(), GetMaxOrthoSize(viewedFloor));
             }
         }
     }
@@ -1115,6 +1230,8 @@ public class NavDemoController : MonoBehaviour
     void UpdateCameraTransform(float dt)
     {
         if (mainCam == null) return;
+        targetOrthoSize = Mathf.Clamp(targetOrthoSize, GetMinOrthoSize(), GetMaxOrthoSize(viewedFloor));
+        ClampCamFocusToFloor(viewedFloor);
         camPitch = Mathf.Lerp(camPitch, targetPitch, Mathf.Clamp01(dt * 10.0f));
         camYaw = Mathf.LerpAngle(camYaw, targetYaw, Mathf.Clamp01(dt * 12.0f));
         camOrthoSize = Mathf.Lerp(camOrthoSize, targetOrthoSize, Mathf.Clamp01(dt * 12.0f));
@@ -1122,17 +1239,17 @@ public class NavDemoController : MonoBehaviour
 
         Quaternion rot = Quaternion.Euler(camPitch, camYaw, 0.0f);
         mainCam.transform.rotation = rot;
-        mainCam.transform.position = camFocus + rot * Vector3.back * 95.0f;
+        mainCam.transform.position = camFocus + rot * Vector3.back * 120.0f;
     }
 
     void TrySetDestinationFromClick(Vector2 screenPoint)
     {
         if (mainCam == null) return;
-        // 若用户刚点了“起点槽位”处于选出发地模式，左键点击地图任意位置或房间均设为出发地
-        if (hud != null && hud.IsPickingStart)
+        // 选出发地模式，或移动端尚未设置起点时，点击任意位置/房间直接设为出发地
+        if ((hud != null && hud.IsPickingStart) || (IsMobileMode && !hasStart))
         {
             TrySetStartFromClick(screenPoint);
-            hud.ExitStartPickMode();
+            hud?.ExitStartPickMode();
             return;
         }
         Ray ray = mainCam.ScreenPointToRay(screenPoint);
@@ -1241,10 +1358,10 @@ public class NavDemoController : MonoBehaviour
             if (!hasPlanePt) return;
             if (!NavMesh.SamplePosition(pt, out NavMeshHit hit, 3.0f, NavMesh.AllAreas))
             {
-                bool mobileUi = Application.isMobilePlatform || (hud != null && hud.HasSeenTouchInput);
+                bool mobileUi = IsMobileMode;
                 hud?.ShowToast(isEnglish
-                    ? (mobileUi ? "Outside walkable area. Long-press a hallway or room floor." : "Outside walkable area. Right-click a hallway or room floor.")
-                    : (mobileUi ? "此处不在可行走面上，请长按走廊或房间地面" : "此处不在可行走面上，请右键点击走廊或房间地面"));
+                    ? (mobileUi ? "Outside walkable area. Tap a hallway or room floor." : "Outside walkable area. Right-click a hallway or room floor.")
+                    : (mobileUi ? "此处不在可行走面上，请点击走廊或房间地面" : "此处不在可行走面上，请右键点击走廊或房间地面"));
                 return;
             }
             startPos = hit.position;
@@ -1253,9 +1370,18 @@ public class NavDemoController : MonoBehaviour
         }
         hasStart = true;
         visuals.SetStartPoint(startPos, startFloor);
-        hud?.ShowToast(isEnglish
-            ? ("Start: " + startFloor + "F " + startLabelEn)
-            : ("出发地已设为 " + startFloor + "F " + startLabelZh));
+        if (IsMobileMode && !hasRoute)
+        {
+            hud?.ShowToast(isEnglish
+                ? ("Start: " + startFloor + "F " + startLabelEn + " · Tap for destination")
+                : ("起点已设为 " + startFloor + "F " + startLabelZh + " · 再点选目的地"));
+        }
+        else
+        {
+            hud?.ShowToast(isEnglish
+                ? ("Start: " + startFloor + "F " + startLabelEn)
+                : ("出发地已设为 " + startFloor + "F " + startLabelZh));
+        }
 
         if (hasRoute)
         {
@@ -1308,9 +1434,18 @@ public class NavDemoController : MonoBehaviour
         hasStart = true;
         visuals.SetStartPoint(startPos, startFloor);
         hud?.ExitStartPickMode();
-        hud?.ShowToast(isEnglish
-            ? ("Start: " + startFloor + "F " + startLabelEn)
-            : ("出发地已设为 " + startFloor + "F " + startLabelZh));
+        if (IsMobileMode && !hasRoute)
+        {
+            hud?.ShowToast(isEnglish
+                ? ("Start: " + startFloor + "F " + startLabelEn + " · Tap for destination")
+                : ("起点已设为 " + startFloor + "F " + startLabelZh + " · 再点选目的地"));
+        }
+        else
+        {
+            hud?.ShowToast(isEnglish
+                ? ("Start: " + startFloor + "F " + startLabelEn)
+                : ("出发地已设为 " + startFloor + "F " + startLabelZh));
+        }
 
         if (hasRoute)
         {
@@ -1446,9 +1581,10 @@ public class NavDemoController : MonoBehaviour
     {
         if (!hasStart)
         {
+            bool mobileUi = IsMobileMode;
             hud?.ShowToast(isEnglish
-                ? "Set a start point first (R-click/long-press map or tap Start slot)"
-                : "请先设置出发地（右键/长按地图，或点击上方出发地槽位）");
+                ? (mobileUi ? "Tap any room or hallway to set start" : "Set a start point first (R-click map or tap Start slot)")
+                : (mobileUi ? "请先点击地图或搜索设置出发地" : "请先设置出发地（右键点击地图，或点击上方出发地槽位）"));
             return;
         }
         Vector3 from = startPos;
@@ -1762,7 +1898,9 @@ public class NavDemoController : MonoBehaviour
         visuals.SetDestination(Vector3.zero, -1, null, false);
         visuals.SetDemoMarker(Vector3.zero, -1, false);
         hud?.ExitStartPickMode();
-        hud?.ShowToast(isEnglish ? "Start & destination cleared" : "已清除起点和终点");
+        hud?.ShowToast(isEnglish
+            ? (IsMobileMode ? "Cleared · Tap map to set start" : "Start & destination cleared")
+            : (IsMobileMode ? "已清除 · 点击地图重设起点" : "已清除起点和终点"));
         SyncHud();
     }
 

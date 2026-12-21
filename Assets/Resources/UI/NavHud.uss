@@ -1260,18 +1260,7 @@
 }
 
 .hud--portrait.hud--mobile-idle #mobile-brand-pill {
-    display: flex;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 14px;
-    background-color: #F1F5F9;
-    border-width: 0;
-    color: #334155;
-    font-size: 12px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-center;
-    margin-left: 6px;
-    flex-shrink: 0;
+    display: none;
 }
 
 .hud--portrait .slot-btn-start {
@@ -1367,19 +1356,7 @@
 
 /* Portrait Bottom Peek Dock (Idle Quick Category Shortcuts) */
 .hud--portrait #mobile-peek-dock {
-    display: flex;
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #FFFFFF;
-    border-top-left-radius: 20px;
-    border-top-right-radius: 20px;
-    border-top-width: 1px;
-    border-color: rgba(15, 23, 42, 0.10);
-    padding: 8px 12px 12px 12px;
-    flex-direction: column;
-    align-items: stretch;
+    display: none;
 }
 
 .sheet-handle-bar {
@@ -1481,6 +1458,10 @@
     flex-grow: 1;
 }
 
+.hud--portrait .tower-seg {
+    display: none;
+}
+
 .hud--portrait .tower-btn {
     height: 30px;
     font-size: 12px;
@@ -1573,23 +1554,33 @@
 }
 
 .hud--portrait .route-actions-row {
-    margin-top: 12px;
+    display: flex;
+    margin-top: 8px;
     flex-direction: row;
     align-items: center;
 }
 
+.hud--portrait #bottom-route-card .pref-row {
+    margin-top: 8px;
+    margin-bottom: 0;
+}
+
+.hud--portrait #bottom-route-card .pref-toggle-btn {
+    height: 30px;
+}
+
 .hud--portrait .primary-pill-btn {
     flex-grow: 1;
-    height: 42px;
-    border-radius: 21px;
+    height: 38px;
+    border-radius: 19px;
     font-size: 14px;
     margin: 0 10px 0 0;
 }
 
 .hud--portrait .secondary-pill-btn {
-    height: 42px;
+    height: 38px;
     min-width: 72px;
-    border-radius: 21px;
+    border-radius: 19px;
     font-size: 13px;
     margin: 0;
 }
