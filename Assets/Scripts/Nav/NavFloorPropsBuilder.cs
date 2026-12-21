@@ -34,7 +34,7 @@ public sealed class NavFloorPropsBuilder
         new RectInt(1084, 972, 17, 39),  // S_NE
         new RectInt(1022, 1141, 19, 34), // S_Core（仅左半部分为电梯井，右半为等待区）
         new RectInt(1084, 320, 22, 41),  // N_NE
-        new RectInt(1021, 490, 20, 43),  // N_Core（仅左半部分为电梯井，右半为等待区）
+        new RectInt(1021, 490, 20, 38),  // N_Core（仅左半部分为电梯井，右半为等待区）
     };
 
     static readonly RectInt[] Floor3ShaftRects =

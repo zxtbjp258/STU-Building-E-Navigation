@@ -3348,13 +3348,11 @@ static Room[] BuildRooms3()
     {
         new RectInt(1274, 223, 146, 6),
         new RectInt(644, 225, 509, 5),
-        new RectInt(1084, 317, 22, 44),
         new RectInt(1278, 358, 142, 5),
         new RectInt(801, 360, 23, 7),
         new RectInt(645, 361, 46, 6),
         new RectInt(888, 362, 174, 6),
         new RectInt(1015, 423, 48, 5),
-        new RectInt(1015, 490, 26, 43),  // 2F NorthMid 仅封左半电梯井，右半开放为等待区
         new RectInt(1015, 528, 48, 5),   // 2F NorthMid 等待区南墙
         new RectInt(1081, 549, 73, 6),
         new RectInt(802, 550, 263, 5),
@@ -3366,13 +3364,11 @@ static Room[] BuildRooms3()
         new RectInt(1193, 876, 92, 6),
         new RectInt(647, 877, 25, 6),
         new RectInt(691, 878, 479, 4),
-        new RectInt(1083, 968, 21, 43),
         new RectInt(1082, 1011, 204, 6),
         new RectInt(648, 1012, 49, 7),
         new RectInt(712, 1013, 350, 5),
         new RectInt(1015, 1073, 47, 7),
         new RectInt(1275, 1136, 109, 6),
-        new RectInt(1015, 1142, 26, 39), // 2F SouthMid 仅封左半电梯井，右半开放为等待区
         new RectInt(1015, 1175, 47, 6),  // 2F SouthMid 等待区南墙
         new RectInt(645, 1200, 40, 6),
         new RectInt(714, 1200, 350, 5),
@@ -3963,7 +3959,7 @@ static readonly RectInt[] OutdoorStairs3 =
         new RectInt(1086, 1041, 25, 3),
         new RectInt(1084, 1042, 3, 129),
         new RectInt(1110, 1051, 42, 2),
-        new RectInt(1057, 1095, 4, 100),
+        new RectInt(1057, 1095, 4, 61),
         new RectInt(1312, 1110, 56, 3),
         new RectInt(1085, 1172, 158, 3),
         new RectInt(1154, 1221, 117, 3),
