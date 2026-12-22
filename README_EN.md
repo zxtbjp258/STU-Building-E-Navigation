@@ -39,7 +39,7 @@
 | **Geometry & Pathfinding** | All 8 floors calibrated at `1 Unity unit = 1 meter`; Unity NavMesh + Off-Mesh Links for multi-floor routing; native C++ library (`navcore.dll` / `libnavcore.so`) for path simplification with a managed fallback on WebGL |
 | **Route & Markers** | Single-draw-call analytic SDF route ribbon (`NavRouteRibbon.shader`) with rounded corners and animated directional chevrons; dual-wave start pulse ring (`NavMarkerPin.shader`) and destination pin with label avoidance |
 | **Map Labeling** | 3-tier zoom LOD, area-prioritized room thinning, and projected parallelogram text fitting; low zoom shows key rooms and restroom badges only |
-| **UI & Interaction** | Unity UI Toolkit (`UIDocument` + USS) with Chinese/English switching, 2.5D / 2D view toggle, category/wing filters, and animated route playback (`1× / 1.5× / 2×`) |
+| **UI & Interaction** | Unity UI Toolkit (`UIDocument` + USS) with Chinese/English switching, route preferences (avoid stairs/elevators), one-tap clear, and multi-speed route playback (`1× / 1.5× / 2.5× / 4×`) |
 
 ## Controls
 
@@ -47,9 +47,8 @@
 
 - **1-finger drag**: Pan the map
 - **2-finger pinch / spread**: Zoom and pan (two-finger rotation disabled to prevent pinch conflicts)
-- **Tap map or room**: Set destination and compute route
-- **Long-press floor (0.45 s)**: Set starting point
-- **Top-right compass**: Toggle between true North (`0°`) and the default 2.5D angle (`-28°`)
+- **Tap map, room label, or search result**: First tap sets the start point; second tap sets the destination and computes the route
+- **Top-right compass / gear menu**: Compass toggles between true North (`0°`) and the default 2.5D angle (`-28°`); gear menu holds language switch, eraser (clear endpoints), and controls help
 
 ### Desktop (Windows / Landscape Browser)
 
