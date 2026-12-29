@@ -6,12 +6,12 @@
 
 汕头大学东海岸校区 E 栋（1F–8F）2.5D 室内导航应用，支持 WebGL 网页端与 Android 离线运行。
 
-[在线体验](https://navi-e.stu-nav.workers.dev/) · [下载 APK](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases) · [核心特性](#核心特性) · [操作指南](#操作指南) · [技术架构](#技术架构) · [本地构建](#本地构建)
+[在线体验](https://zxtbjp258.github.io/STU-Building-E-Navigation/) · [下载 APK](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases) · [核心特性](#核心特性) · [操作指南](#操作指南) · [技术架构](#技术架构) · [本地构建](#本地构建)
 
 简体中文 · [English](README_EN.md)
 
 [![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases)
-[![WebGL](https://img.shields.io/badge/web-navi--e.stu--nav.workers.dev-0ea5e9?style=flat)](https://navi-e.stu-nav.workers.dev/)
+[![WebGL](https://img.shields.io/badge/web-GitHub%20Pages-0ea5e9?style=flat)](https://zxtbjp258.github.io/STU-Building-E-Navigation/)
 [![Unity](https://img.shields.io/badge/Unity-6.3%20LTS-1e293b?style=flat)](https://unity.com/)
 [![Platform](https://img.shields.io/badge/platform-WebGL%20%C2%B7%20Android%20ARM64-16a34a?style=flat)](#快速体验)
 [![License](https://img.shields.io/badge/license-MIT-3b82f6?style=flat)](LICENSE)
@@ -22,14 +22,14 @@
 
 **Navi E** 是针对汕头大学东海岸校区 E 栋教学楼（1F–8F）开发的 2.5D 室内导航应用，基于 **Unity 6**、**Unity NavMesh** 与 **C++ 路径核心** 构建，用于解决南北楼栋、连廊与室内外楼梯交错环境下的教室定位及跨层路线规划。
 
-- **网页直达与离线安装并行。** WebGL 版本经 Brotli 压缩后约 7.2 MB，部署于 Cloudflare Workers，支持移动端与桌面端浏览器免安装访问；Android 版本为独立 ARM64 APK，全程离线寻路。
+- **网页直达与离线安装并行。** WebGL 版本经 Brotli 压缩后约 7.2 MB，部署于 GitHub Pages，支持移动端与桌面端浏览器免安装访问；Android 版本为独立 ARM64 APK，全程离线寻路。
 - **1F–8F 全楼层跨层寻路。** 通过 Off-Mesh Link 连接各层室内外楼梯与电梯井道，支持“不走楼梯 / 不走电梯”互斥偏好，并可点击路线节点直接跳转至对应楼层。
 - **解析式 SDF 路线与分层标注。** 路线由单 Draw Call 解析式 SDF 着色器渲染，任意缩放下边缘保持锐利；房号结合 3 级缩放 LOD、房间边界投影与终点图钉避让，防止溢出与叠字。
 - **桌面与移动端双布局适配。** 基于 Unity UI Toolkit 实现，横屏为侧边卡片布局，竖屏自动切换为底部抽屉（Bottom Sheet）与横向 `1F–8F` 楼层栏；移动端双指手势限定为纯缩放与平移，避免视角误转。
 
 ## 快速体验
 
-- **网页版（免安装，iOS / Android / 桌面浏览器通用）**：[https://navi-e.stu-nav.workers.dev/](https://navi-e.stu-nav.workers.dev/)
+- **网页版（免安装，iOS / Android / 桌面浏览器通用）**：[https://zxtbjp258.github.io/STU-Building-E-Navigation/](https://zxtbjp258.github.io/STU-Building-E-Navigation/)
 - **Android 安装包（离线运行，Android 8.0+ ARM64）**：前往 [Releases](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases) 下载最新 `NaviE-v*.apk`
 
 ## 核心特性

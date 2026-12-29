@@ -6,12 +6,12 @@
 
 2.5D indoor navigation for Building E (1F–8F), Shantou University East Campus — available via WebGL and offline Android APK.
 
-[Live Demo](https://navi-e.stu-nav.workers.dev/) · [Download APK](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases) · [Features](#features) · [Controls](#controls) · [Architecture](#architecture) · [Build](#build)
+[Live Demo](https://zxtbjp258.github.io/STU-Building-E-Navigation/) · [Download APK](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases) · [Features](#features) · [Controls](#controls) · [Architecture](#architecture) · [Build](#build)
 
 [简体中文](README.md) · English
 
 [![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases)
-[![WebGL](https://img.shields.io/badge/web-navi--e.stu--nav.workers.dev-0ea5e9?style=flat)](https://navi-e.stu-nav.workers.dev/)
+[![WebGL](https://img.shields.io/badge/web-GitHub%20Pages-0ea5e9?style=flat)](https://zxtbjp258.github.io/STU-Building-E-Navigation/)
 [![Unity](https://img.shields.io/badge/Unity-6.3%20LTS-1e293b?style=flat)](https://unity.com/)
 [![Platform](https://img.shields.io/badge/platform-WebGL%20%C2%B7%20Android%20ARM64-16a34a?style=flat)](#quick-start)
 [![License](https://img.shields.io/badge/license-MIT-3b82f6?style=flat)](LICENSE)
@@ -22,14 +22,14 @@
 
 **Navi E** is a 2.5D indoor navigation application for Building E (1F–8F) at Shantou University East Campus, built with **Unity 6**, **Unity NavMesh**, and a **C++ native path core**. It provides room lookup and multi-floor routing across the South/North wings, connecting walkways, elevators, and indoor/outdoor staircases.
 
-- **Web access and offline installation.** The Brotli-compressed WebGL build (~7.2 MB) is hosted on Cloudflare Workers for browser access without installation; the standalone Android ARM64 APK runs fully offline.
+- **Web access and offline installation.** The Brotli-compressed WebGL build (~7.2 MB) is hosted on GitHub Pages for browser access without installation; the standalone Android ARM64 APK runs fully offline.
 - **Full 1F–8F multi-floor routing.** Indoor stairs, outdoor stairs, and elevator shafts are linked via Off-Mesh Links, supporting mutually exclusive "No stairs / No elevators" preferences and direct floor jumping from route step pills.
 - **Analytic SDF route rendering and adaptive labels.** Routes are rendered in a single draw call using an analytic SDF shader for sharp edges at any zoom level. Room labels combine 3-tier zoom LOD, projected bounding-box fitting, and destination pin avoidance to prevent overlap.
 - **Responsive desktop and mobile layouts.** Built with Unity UI Toolkit, using a side floating panel in landscape and switching automatically to a bottom sheet and horizontal `1F–8F` floor bar in portrait. Mobile two-finger input is restricted to zoom and pan to prevent accidental rotation.
 
 ## Quick Start
 
-- **Web (no install, iOS / Android / Desktop)**: [https://navi-e.stu-nav.workers.dev/](https://navi-e.stu-nav.workers.dev/)
+- **Web (no install, iOS / Android / Desktop)**: [https://zxtbjp258.github.io/STU-Building-E-Navigation/](https://zxtbjp258.github.io/STU-Building-E-Navigation/)
 - **Android APK (offline, Android 8.0+ ARM64)**: Download the latest `NaviE-v*.apk` from [Releases](https://github.com/zxtbjp258/STU-Building-E-Navigation/releases)
 
 ## Features
